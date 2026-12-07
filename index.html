@@ -1,0 +1,71 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>숙박비 달력</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eff3ee;color:#1e4037;font:16px system-ui,sans-serif}main{max-width:900px;margin:5vh auto;padding:12px}header,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px}section,dialog{background:white;border:0;border-radius:16px;padding:clamp(8px,2vw,22px)}button,input{font:inherit;color:inherit}button{border:0;border-radius:8px;padding:8px;background:#e6eee7;cursor:pointer;min-height:42px}.row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(76px,1.4fr);text-align:center;align-items:center;border-top:1px solid #dce5df;padding:5px 0;gap:1px}.day{padding:4px 0;background:white;min-height:55px}.day small{display:block;font-size:clamp(9px,2vw,12px)}.used{background:#17664c;color:white}.outside{opacity:.65}.sum,footer{font-size:13px}.sum b{display:block}.total{background:#e6eee7;padding:14px;font-weight:bold;border-radius:8px}label{display:block;margin:16px 0}input{width:85px;padding:6px}dialog{min-width:260px}dialog::backdrop{background:#122a2366}button:disabled{cursor:default}#share{background:#17664c;color:white}
+body{background:linear-gradient(145deg,#e4f1df,#f6f8f5 66%);min-height:100vh;color:#0e1726;font-family:'Segoe UI','Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums}header{align-items:baseline;flex-wrap:wrap}header b{color:#37614a;font-size:14px}h1{letter-spacing:-.06em}section,dialog{box-shadow:0 12px 38px #17452314;border:1px solid #d2dfd3}nav{padding-bottom:12px}.row{padding:0;gap:0}.row>small{background:#f2f6f1;padding:10px 0}.day{border-radius:0;border-right:1px solid #e5ebe5;min-height:66px}.day:hover:not(:disabled),.day:focus-visible{outline:2px solid #107c41;outline-offset:-2px}.used{background:#e4f1df;color:#07582d;box-shadow:inset 0 -3px #107c41}.sum{color:#395244}.sum b{color:#107c41}.total{background:#e4f1df;color:#0e5732}.actions button:last-child,#share{background:#107c41;color:white}input{border:1px solid #94aa99;border-radius:5px}.day small{font-weight:700}footer{color:#58635e}@media(max-width:550px){main{margin:12px auto;padding:8px}h1{font-size:26px}header{gap:0}header b{font-size:12px}.day{min-height:50px}.sum{font-size:11px}} body{background-color:#e4f1df;background-image:linear-gradient(0deg,#46966514 1px,transparent 1px),linear-gradient(90deg,#46966514 1px,transparent 1px),radial-gradient(ellipse at 95% 0%,#abdac3,transparent 60%);background-size:32px 32px,32px 32px,cover;background-attachment:fixed}section{border-top:4px solid #107c41;box-shadow:0 6px 0 #c7e1cd,0 10px 0 #a7cdb3,0 18px 40px #1a603b20}.day{touch-action:manipulation;user-select:none}#subtract[aria-pressed=true]{background:#224b38;color:white}#hint{margin-top:10px}.grand{margin:18px 0 0 auto;width:fit-content;min-width:min(100%,290px);max-width:100%;box-sizing:border-box;text-align:right;padding:19px 24px;border-radius:14px;color:white;background:linear-gradient(115deg,#126b42,#06452c);box-shadow:0 5px 14px #073e271f;font-variant-numeric:tabular-nums}.grand span{font-size:14px;font-weight:650}.grand strong{display:block;font-size:clamp(30px,5vw,50px);line-height:1.35;letter-spacing:-.045em;overflow-wrap:anywhere}.grand small{color:#dfefdf} </style><main><header><h1>숙박비 달력</h1><b>1인 1실 · 1박 75,000원</b></header><section><nav><button id="prev" aria-label="이전 달">‹</button><h2 id="month"></h2><button id="next" aria-label="다음 달">›</button></nav><div class="row"><small>일</small><small>월</small><small>화</small><small>수</small><small>목</small><small>금</small><small>토</small><small>주간 합계</small></div><div id="weeks"></div><button id="subtract" aria-pressed="false">− 차감 모드</button><footer id="hint"></footer><p><button id="share">열람용 HTML 저장</button></p><button type="button" id="clearMonth">이번 달 초기화</button> <small id="msg" role="status"></small><aside class="grand"><span id="grandLabel"></span><strong id="total" aria-live="polite"></strong><small id="grandDetail"></small></aside></section></main>
+<script type="application/json" id="snapshot">null</script><script>
+const saved=JSON.parse(snapshot.textContent),storageKey='lodging-rooms-v2';
+let entries={},activeDay,current=saved?new Date(saved.year,saved.month,1):new Date();
+current=new Date(current.getFullYear(),current.getMonth(),1);
+if(saved){entries=saved.entries;clearMonth.hidden=true;subtract.hidden=true;share.hidden=true;hint.textContent='열람용 · '+saved.stamp+' 기준'}
+else{
+ hint.textContent='날짜 클릭 +1명 · 오른쪽 클릭 −1명';
+ try{const data=localStorage.getItem(storageKey);
+ if(data)entries=JSON.parse(data);else for(const id of JSON.parse(localStorage.getItem('lodging-days-v1')||'[]'))entries[id]={rooms:1,people:null};
+ }catch{msg.textContent='브라우저 저장 기록을 불러올 수 없습니다.'}
+}
+for(const entry of Object.values(entries)){
+ entry.people=entry.people||entry.rooms;
+ entry.rooms=entry.people;
+}
+function money(n){return (n*75000).toLocaleString('ko-KR')+'원'}
+function render(){
+ const y=current.getFullYear(),m=current.getMonth();month.textContent=y+'년 '+(m+1)+'월';weeks.replaceChildren();
+ const d=new Date(y,m,1-current.getDay());let monthly=0;
+ while(d<=new Date(y,m+1,0)){
+ const row=document.createElement('div');row.className='row';let weekly=0;
+ for(let i=0;i<7;i++){
+ const id=[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-'),inside=d.getMonth()===m,entry=entries[id];
+ const b=document.createElement('button');b.className='day'+(inside?'':' outside');b.textContent=d.getDate();b.disabled=!!saved;b.dataset.day=id;b.setAttribute('aria-label',id+' 숙박 기록');
+ if(entry){weekly+=entry.rooms;if(inside)monthly+=entry.rooms;b.classList.add('used');const note=document.createElement('small');note.textContent=entry.people+'명';b.append(note)}
+ row.append(b);d.setDate(d.getDate()+1);
+ }
+ const sum=document.createElement('div');sum.className='sum';sum.innerHTML=weekly+'실·박<b>'+money(weekly)+'</b>';row.append(sum);weeks.append(row);
+ }
+ grandLabel.textContent=(m+1)+'월 총 숙박비'; total.textContent=money(monthly); grandDetail.textContent=monthly.toLocaleString('ko-KR')+'실·박 × 75,000원';
+}
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(entries));msg.textContent='이 브라우저에 저장했습니다.'}catch{msg.textContent='브라우저 저장이 제한됩니다. 창을 닫기 전에 열람용 파일을 저장하세요.'}render()}
+function adjust(button,step){
+ if(saved||!button)return;
+ const day=button.dataset.day;
+ const count=Math.max(0,(entries[day]?.people||0)+step);
+ if(count)entries[day]={people:count,rooms:count};else delete entries[day];
+ persist();
+ weeks.querySelector('[data-day="'+day+'"]').focus({preventScroll:true});
+}
+weeks.onclick=e=>adjust(e.target.closest('[data-day]'),subtract.getAttribute('aria-pressed')==='true'?-1:1);
+weeks.oncontextmenu=e=>{
+ if(saved)return;
+ const day=e.target.closest('[data-day]');
+ if(day){e.preventDefault();adjust(day,-1)}
+};
+subtract.onclick=()=>subtract.setAttribute('aria-pressed',subtract.getAttribute('aria-pressed')!=='true');
+clearMonth.onclick=()=>{
+ if(saved)return;
+ const year=current.getFullYear(), monthNumber=current.getMonth()+1;
+ const prefix=year+'-'+monthNumber+'-';
+ const days=Object.keys(entries).filter(day=>day.startsWith(prefix));
+ if(!days.length){msg.textContent='이번 달에는 초기화할 기록이 없습니다.';return}
+ const amount=days.reduce((sum,day)=>sum+entries[day].rooms,0);
+ if(!window.confirm(year+'년 '+monthNumber+'월 숙박 기록을 초기화할까요?\n'+days.length+'일 · '+money(amount)+'의 기록이 삭제됩니다.'))return;
+ for(const day of days)delete entries[day];
+ persist();
+};
+function move(n){current=new Date(current.getFullYear(),current.getMonth()+n,1);render()}
+prev.onclick=()=>move(-1);next.onclick=()=>move(1);
+share.onclick=()=>{
+ const copy=document.documentElement.cloneNode(true);
+ copy.querySelector('#snapshot').textContent=JSON.stringify({entries,year:current.getFullYear(),month:current.getMonth(),stamp:new Date().toLocaleString('ko-KR')}).replaceAll('<','\\u003c');
+ copy.querySelector('#msg').textContent='';copy.querySelector('#weeks').replaceChildren();
+ const url=URL.createObjectURL(new Blob(['<!doctype html>'+copy.outerHTML],{type:'text/html;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='숙박비달력-열람용.html';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+};render();
+</script></html>
